@@ -10,6 +10,12 @@ export type WorkerConfig = {
   workerHome: string;
   pollIntervalMs: number;
   model?: string;
+  researchHome: string;
+  researchProject: string;
+  researchDryRun: boolean;
+  researchTimeoutMs: number;
+  researchMaxIterations: number;
+  researchMaxRetries: number;
 };
 
 function required(name: string): string {
@@ -38,5 +44,18 @@ export function loadConfig(): WorkerConfig {
     workerHome,
     pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 10_000),
     model: process.env.CODEX_MODEL || undefined,
+    researchHome: process.env.RESEARCH_HOME ?? path.join(workerHome, 'research-v0'),
+    researchProject: process.env.RESEARCH_PROJECT ?? 'google-ads-strategy-agent-v1',
+    // Research is deliberately read-only until the user explicitly opts in.
+    researchDryRun: process.env.RESEARCH_DRY_RUN !== 'false',
+    researchTimeoutMs: boundedNumber(process.env.RESEARCH_TIMEOUT_MS, 30 * 60_000),
+    researchMaxIterations: boundedNumber(process.env.RESEARCH_MAX_ITERATIONS, 2),
+    researchMaxRetries: boundedNumber(process.env.RESEARCH_MAX_RETRIES, 1),
   };
+}
+
+function boundedNumber(value: string | undefined, fallback: number): number {
+  const parsed = value === undefined ? fallback : Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) throw new Error(`Expected a positive integer, got: ${value ?? fallback}`);
+  return parsed;
 }

@@ -10,6 +10,7 @@ export async function runCodexTask(options: {
   store: RunStore;
   resumeThreadId?: string;
   model?: string;
+  onProgress?: (progress: { threadId?: string; eventType: string }) => Promise<void>;
 }): Promise<RunResult> {
   const codex = new Codex();
   const threadOptions = {
@@ -30,6 +31,7 @@ export async function runCodexTask(options: {
   for await (const event of streamed.events) {
     if (event.type === 'thread.started') threadId = event.thread_id;
     await options.store.event(options.task.taskId, summarizeEvent(event));
+    await options.onProgress?.({ threadId: threadId || undefined, eventType: event.type });
     if (event.type === 'item.completed' || event.type === 'item.updated') {
       if (event.item.type === 'agent_message') finalResponse = event.item.text;
       logItem(event.item);

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.gpt-local-codex-worker.research-v0</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/pnpm</string>
+    <string>exec</string>
+    <string>tsx</string>
+    <string>src/cli.ts</string>
+    <string>research-once</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/REPLACE_ME/Projects/gpt-local-codex-worker-research-v0</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>RESEARCH_DRY_RUN</key>
+    <string>true</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>600</integer>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>/Users/REPLACE_ME/Library/Logs/gpt-local-codex-worker-research-v0.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/REPLACE_ME/Library/Logs/gpt-local-codex-worker-research-v0.error.log</string>
+</dict>
+</plist>

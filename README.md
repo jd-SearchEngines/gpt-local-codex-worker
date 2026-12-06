@@ -54,3 +54,36 @@ Create `~/.gpt-local-codex-worker/repos.json`:
 ```
 
 The registry is local policy and is never read from the Issue. `networkAccess` is also local policy.
+
+## Research runner V0
+
+The research runner is a separate, opt-in layer for the advertising research queue. Existing `worker`, `worker:once`, and `WORKER_HOME/state.json` behavior is unchanged. V0 defaults to `RESEARCH_DRY_RUN=true`, uses `WORKER_HOME/research-v0` (or `RESEARCH_HOME`), never calls `ensureLabels`, and does not change GitHub labels or comments in dry-run mode.
+
+Run a read-only inspection:
+
+```bash
+pnpm research:simulate
+pnpm exec tsx src/cli.ts research-once
+pnpm exec tsx src/cli.ts research-status
+```
+
+The task bus body must contain a typed `research_job` mapping. Only the locally configured author and exact `RESEARCH_PROJECT` are eligible; a normal `codex-ready` issue, another project, a duplicate id, or an issue with shell/credential/permission fields is ignored or rejected locally. The issue cannot provide a local path or command.
+
+```yaml
+research_job:
+  id: ads-21-r1
+  project: google-ads-strategy-agent-v1
+  experiment_type: CODE # CODE | EXPERIMENT | EVALUATION | REVIEW
+  goal: Produce a bounded, auditable review artifact.
+  hypothesis: A typed review can produce reproducible evidence.
+  expected_evidence:
+    - a verified test artifact
+  budget:
+    max_iterations: 2
+    max_retries: 1
+    timeout_ms: 1800000
+```
+
+`EXPERIMENT` and `EVALUATION` are reviewable requests in V0; they do not run API/GPU/paid infrastructure. A non-dry-run `CODE` or `REVIEW` job uses Codex with `workspace-write`, no approval, no web search, and network disabled, after the existing registry/worktree safety checks. It records JSON state, JSONL events, heartbeat, thread id, result artifacts, blocking reason, and next action. A candidate next round is generated only from verified structured evidence; unknown output, missing evidence, timeout, budget exhaustion, or a human-required block fails closed.
+
+For the state machine, recovery rules, and manual macOS LaunchAgent example, see [docs/research-v0.md](docs/research-v0.md) and [docs/com.gpt-local-codex-worker.research-v0.plist.example](docs/com.gpt-local-codex-worker.research-v0.plist.example). The plist is an example only: it is not installed, loaded, added to login items, or started by this repository.

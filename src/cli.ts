@@ -4,6 +4,8 @@ import { loadConfig } from './config.js';
 import { TaskBusClient } from './github.js';
 import { RunStore } from './run-store.js';
 import { Worker } from './worker.js';
+import { ResearchWorker } from './research-worker.js';
+import { ResearchStore } from './research-store.js';
 
 const execFileAsync = promisify(execFile);
 const command = process.argv[2] ?? 'worker';
@@ -17,6 +19,19 @@ if (command === 'worker' || command === 'once') {
   } else {
     await worker.run();
   }
+} else if (command === 'research-once') {
+  const worker = new ResearchWorker(config);
+  const processed = await worker.once();
+  console.log(processed ? 'Research V0: inspected one authorized task' : 'Research V0: no authorized task');
+} else if (command === 'research-status') {
+  const store = new ResearchStore(config.researchHome);
+  const state = await store.readState();
+  console.log(JSON.stringify({
+    worker: 'research-v0',
+    dryRun: config.researchDryRun,
+    project: config.researchProject,
+    state: state ?? null,
+  }, null, 2));
 } else if (command === 'status') {
   const store = new RunStore(config.workerHome);
   const state = await store.readState();
