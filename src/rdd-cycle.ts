@@ -4,8 +4,9 @@ import path from 'node:path';
 import type { RddCycleSnapshot, RddCycleSource } from './types.js';
 
 const DOCUMENTS = [
+  ['rdd_protocol', 'research/agentic_rl/RESEARCH_DRIVEN_DEVELOPMENT.md'],
   ['policy', 'research/agentic_rl/RDD_ENFORCEMENT.md'],
-  ['radar', 'research/agentic_rl/FRONTIER_RESEARCH_RADAR.md'],
+  ['radar', 'research/agentic_rl/RESEARCH_RADAR.md'],
   ['adoption', 'research/agentic_rl/TECH_ADOPTION.md'],
   ['rejected', 'research/agentic_rl/REJECTED_METHODS.md'],
   ['status', 'research/agentic_rl/STATUS.md'],

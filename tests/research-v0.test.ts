@@ -165,8 +165,8 @@ test('RDD cycle reads the complete standing-goal source set from the configured 
   const root = await mkdtemp(path.join(os.tmpdir(), 'rdd-full-policy-'));
   const base = path.join(root, 'research/agentic_rl');
   const paths = [
-    'RDD_ENFORCEMENT.md', 'FRONTIER_RESEARCH_RADAR.md', 'TECH_ADOPTION.md',
-    'REJECTED_METHODS.md', 'STATUS.md', 'EXPERIMENTS.md',
+    'RESEARCH_DRIVEN_DEVELOPMENT.md', 'RDD_ENFORCEMENT.md', 'RESEARCH_RADAR.md',
+    'TECH_ADOPTION.md', 'REJECTED_METHODS.md', 'STATUS.md', 'EXPERIMENTS.md',
   ];
   await (await import('node:fs/promises')).mkdir(base, { recursive: true });
   for (const file of paths) await (await import('node:fs/promises')).writeFile(path.join(base, file), `# ${file}\nKeep evidence.`);
@@ -174,5 +174,8 @@ test('RDD cycle reads the complete standing-goal source set from the configured 
   assert.equal(snapshot.status, 'READY');
   assert.equal(snapshot.sources.length, paths.length);
   assert.equal(snapshot.sources.every((source) => source.status === 'READ' && /^[a-f0-9]{64}$/.test(source.sha256 ?? '')), true);
-  assert.match((await import('../src/rdd-cycle.js')).formatRddCycleContext(snapshot), /Source rejected: READ/);
+  const context = (await import('../src/rdd-cycle.js')).formatRddCycleContext(snapshot);
+  assert.match(context, /Source rdd_protocol: READ/);
+  assert.match(context, /Source radar: READ/);
+  assert.match(context, /Source rejected: READ/);
 });
