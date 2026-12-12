@@ -19,6 +19,8 @@ export type WorkerConfig = {
   rddExecutionEnabled: boolean;
   rddRegistryPath?: string;
   rddPythonExecutable?: string;
+  /** Optional local read-only root for RDD policy and current research context. */
+  rddPolicyRoot?: string;
 };
 
 function required(name: string): string {
@@ -58,6 +60,7 @@ export function loadConfig(): WorkerConfig {
     rddExecutionEnabled: process.env.RDD_EXECUTION_ENABLED === 'true',
     rddRegistryPath: process.env.RDD_EXECUTOR_REGISTRY || undefined,
     rddPythonExecutable: process.env.RDD_PYTHON_EXECUTABLE || undefined,
+    rddPolicyRoot: process.env.RDD_POLICY_ROOT || undefined,
   };
 }
 

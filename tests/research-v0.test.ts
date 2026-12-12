@@ -9,6 +9,8 @@ import { parseResearchResultText } from '../src/research-result.js';
 import { authorizeResearchJob, validateRecovery } from '../src/research-policy.js';
 import { ResearchStore } from '../src/research-store.js';
 import type { ResearchJob, ResearchResult } from '../src/types.js';
+import { captureRddCycle } from '../src/rdd-cycle.js';
+import { buildResearchPrompt } from '../src/research-prompt.js';
 
 function job(overrides: Partial<ResearchJob> = {}): ResearchJob {
   return {
@@ -118,7 +120,8 @@ test('filters other projects and persists restart state, heartbeat, and lock', a
   await store.initialize();
   const state = startResearch(createResearchState(job()), '2026-12-06T00:00:00.000Z');
   await store.jobRecord(state.job.id, state.job);
-  await store.writeState({ ...state, threadId: 'thread-1' });
+  const rddCycle = await captureRddCycle(undefined, undefined, 'START', '2026-12-06T00:00:00.000Z');
+  await store.writeState({ ...state, threadId: 'thread-1', rddCycle });
   assert.equal((await store.readState())?.threadId, 'thread-1');
   assert.equal(await store.hasJob(state.job.id), true);
   const release = await store.acquireLock();
@@ -126,5 +129,30 @@ test('filters other projects and persists restart state, heartbeat, and lock', a
   await release();
   const reloaded = new ResearchStore(home);
   assert.equal((await reloaded.readState())?.heartbeatAt, '2026-12-06T00:00:00.000Z');
+  assert.equal((await reloaded.readState())?.rddCycle?.snapshotId, rddCycle.snapshotId);
   assert.match(await readFile(path.join(home, 'state.json'), 'utf8'), /thread-1/);
+});
+
+test('RDD cycle snapshot hashes policy sources, detects changes, and fails honestly when absent', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rdd-policy-'));
+  const policy = path.join(root, 'research/agentic_rl/RDD_ENFORCEMENT.md');
+  await (await import('node:fs/promises')).mkdir(path.dirname(policy), { recursive: true });
+  await (await import('node:fs/promises')).writeFile(policy, '# RDD policy v1\nUse matched evaluation.');
+  const first = await captureRddCycle(root, undefined, 'START', '2026-12-12T00:00:00.000Z');
+  assert.equal(first.status, 'PARTIAL');
+  assert.equal(first.sources.find((source) => source.id === 'policy')?.status, 'READ');
+  assert.match(first.sources.find((source) => source.id === 'policy')?.sha256 ?? '', /^[a-f0-9]{64}$/);
+  const promptContext = (await import('../src/rdd-cycle.js')).formatRddCycleContext(first);
+  assert.match(promptContext, /Use matched evaluation/);
+  await (await import('node:fs/promises')).writeFile(policy, '# RDD policy v2\nPreserve failures.');
+  const resumed = await captureRddCycle(root, first, 'RESUME', '2026-12-12T00:01:00.000Z');
+  assert.equal(resumed.previousSnapshotId, first.snapshotId);
+  assert.deepEqual(resumed.changedSourceIds, ['policy']);
+  assert.match((await import('../src/rdd-cycle.js')).formatRddCycleContext(resumed), /Changed since prior checkpoint: policy/);
+  const unavailable = await captureRddCycle(undefined);
+  assert.equal(unavailable.status, 'UNAVAILABLE');
+  assert.match((await import('../src/rdd-cycle.js')).formatRddCycleContext(unavailable), /Source snapshot: NOT_CAPTURED|RDD snapshot: UNAVAILABLE/);
+  const prompt = buildResearchPrompt(job(), 'google-ads-strategy-agent-v1', promptContext);
+  assert.match(prompt, /Research-driven development context/);
+  assert.match(prompt, /Use matched evaluation/);
 });

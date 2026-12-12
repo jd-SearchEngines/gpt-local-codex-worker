@@ -3,6 +3,8 @@ import type { RepoConfig, ResearchJob, ResearchResult } from './types.js';
 import { parseResearchResultText } from './research-result.js';
 import { buildResearchPrompt } from './research-prompt.js';
 import { ResearchStore } from './research-store.js';
+import { formatRddCycleContext } from './rdd-cycle.js';
+import type { RddCycleSnapshot } from './types.js';
 
 export type ResearchExecution = {
   threadId: string;
@@ -18,6 +20,7 @@ export async function runResearchCodexJob(options: {
   resumeThreadId?: string;
   model?: string;
   timeoutMs: number;
+  rddCycle?: RddCycleSnapshot;
   onProgress?: (progress: { threadId?: string; eventType: string }) => Promise<void>;
 }): Promise<ResearchExecution> {
   const codex = new Codex();
@@ -31,7 +34,7 @@ export async function runResearchCodexJob(options: {
     webSearchMode: 'disabled' as const,
   };
   const thread = options.resumeThreadId ? codex.resumeThread(options.resumeThreadId, threadOptions) : codex.startThread(threadOptions);
-  const run = collect(thread.runStreamed(buildResearchPrompt(options.job, options.repoAlias)), options);
+  const run = collect(thread.runStreamed(buildResearchPrompt(options.job, options.repoAlias, formatRddCycleContext(options.rddCycle))), options);
   const collected = await withTimeout(run, options.timeoutMs);
   if (collected.timedOut) {
     return { threadId: collected.threadId || options.resumeThreadId || '', finalResponse: 'Research Codex execution timed out', result: { status: 'FAILED', goalAchieved: false, evidence: [], blockingReason: 'TIMEOUT_EXCEEDED', nextAction: 'Review the local worker before resuming' } };

@@ -5,6 +5,7 @@ import { loadRepoRegistry, resolveRepo } from './repo-registry.js';
 import { applyResearchResult, createResearchState, heartbeat, prepareNext, startResearch } from './research-engine.js';
 import { runResearchCodexJob } from './research-codex-runner.js';
 import { runRegisteredRddEvaluation, runRegisteredRddExperiment } from './rdd-experiment-executor.js';
+import { captureRddCycle } from './rdd-cycle.js';
 import { parseResearchJobBody } from './research-parser.js';
 import { authorizeResearchJob, validateRecovery } from './research-policy.js';
 import { ResearchStore } from './research-store.js';
@@ -58,8 +59,10 @@ export class ResearchWorker {
           return true;
         }
         const initial = createResearchState(job);
+        initial.rddCycle = await captureRddCycle(this.config.rddPolicyRoot, undefined, 'START');
         await this.store.jobRecord(job.id, job);
         await this.store.writeState(initial);
+        await this.store.event({ type: 'RDD_CYCLE_CHECKPOINT', jobId: job.id, trigger: 'START', status: initial.rddCycle.status, snapshotId: initial.rddCycle.snapshotId });
         await this.execute(bus, issue, initial);
         return true;
       }
@@ -78,6 +81,7 @@ export class ResearchWorker {
     }
     if (state.status === 'NEXT') {
       const next = prepareNext(state);
+      next.rddCycle = await captureRddCycle(this.config.rddPolicyRoot, state.rddCycle, 'NEXT');
       authorizeResearchJob(next.job, { allowedAuthors: this.config.allowedAuthors, project: this.config.researchProject }, next.job.author);
       await this.store.jobRecord(next.job.id, next.job);
       await this.store.writeState(next);
@@ -106,6 +110,9 @@ export class ResearchWorker {
       await this.store.event({ type: 'RECOVERY_PLAN', jobId: state.job.id, dryRun: true });
       return true;
     }
+    state = { ...state, rddCycle: await captureRddCycle(this.config.rddPolicyRoot, state.rddCycle, 'RESUME'), updatedAt: new Date().toISOString() };
+    await this.store.writeState(state);
+    await this.store.event({ type: 'RDD_CYCLE_CHECKPOINT', jobId: state.job.id, trigger: 'RESUME', status: state.rddCycle?.status, snapshotId: state.rddCycle?.snapshotId, changedSourceIds: state.rddCycle?.changedSourceIds });
     return this.continueState(bus, state, issue);
   }
 
@@ -130,6 +137,13 @@ export class ResearchWorker {
       return;
     }
     while (true) {
+      if (state.status === 'READY') {
+        const trigger = state.iteration > 1 ? 'NEXT' : state.attempt > 0 ? 'RESUME' : 'START';
+        const rddRoot = this.config.rddPolicyRoot ?? repo.researchWorktreePath ?? repo.path;
+        state = { ...state, rddCycle: await captureRddCycle(rddRoot, state.rddCycle, trigger), updatedAt: new Date().toISOString() };
+        await this.store.writeState(state);
+        await this.store.event({ type: 'RDD_CYCLE_CHECKPOINT', jobId: state.job.id, trigger, status: state.rddCycle?.status, snapshotId: state.rddCycle?.snapshotId, changedSourceIds: state.rddCycle?.changedSourceIds });
+      }
       if (state.status === 'READY') {
         try {
           if (state.job.experimentType === 'EXPERIMENT' || state.job.experimentType === 'EVALUATION') {
@@ -188,6 +202,7 @@ export class ResearchWorker {
             resumeThreadId: state.threadId,
             model: this.config.model,
             timeoutMs: state.job.budget.timeoutMs,
+            rddCycle: state.rddCycle,
             onProgress,
           });
           threadId = execution.threadId;
@@ -222,6 +237,8 @@ export class ResearchWorker {
       'Reason: ' + safe(state.blockingReason ?? state.nextAction ?? 'structured evidence recorded'),
       '',
       'Artifacts: ' + (state.artifactPaths.length ? state.artifactPaths.map(safe).join(', ') : 'none'),
+      '',
+      'RDD checkpoint: ' + (state.rddCycle ? `${state.rddCycle.status} (${state.rddCycle.snapshotId})` : 'NOT_CAPTURED'),
       '',
       'Next action: ' + safe(state.nextAction ?? 'none'),
     ].join('\n');

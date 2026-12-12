@@ -1,6 +1,7 @@
 import type { ResearchJob } from './types.js';
+import { formatRddCycleContext } from './rdd-cycle.js';
 
-export function buildResearchPrompt(job: ResearchJob, repoAlias: string): string {
+export function buildResearchPrompt(job: ResearchJob, repoAlias: string, rddContext?: string): string {
   return [
     'You are running one bounded, local research job from a trusted task bus.',
     '',
@@ -10,6 +11,9 @@ export function buildResearchPrompt(job: ResearchJob, repoAlias: string): string
     'Hypothesis: ' + job.hypothesis,
     'Expected evidence: ' + job.expectedEvidence.join('; '),
     'Iteration budget: ' + job.budget.maxIterations,
+    '',
+    'Research-driven development context:',
+    rddContext ?? formatRddCycleContext(),
     '',
     'Safety policy:',
     '1. Work only in the already selected repository workspace.',
