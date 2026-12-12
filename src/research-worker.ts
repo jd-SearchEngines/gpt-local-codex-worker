@@ -4,7 +4,7 @@ import { assertRepoReady } from './git.js';
 import { loadRepoRegistry, resolveRepo } from './repo-registry.js';
 import { applyResearchResult, createResearchState, heartbeat, prepareNext, startResearch } from './research-engine.js';
 import { runResearchCodexJob } from './research-codex-runner.js';
-import { runRegisteredRddExperiment } from './rdd-experiment-executor.js';
+import { runRegisteredRddEvaluation, runRegisteredRddExperiment } from './rdd-experiment-executor.js';
 import { parseResearchJobBody } from './research-parser.js';
 import { authorizeResearchJob, validateRecovery } from './research-policy.js';
 import { ResearchStore } from './research-store.js';
@@ -132,7 +132,7 @@ export class ResearchWorker {
     while (true) {
       if (state.status === 'READY') {
         try {
-          if (state.job.experimentType === 'EXPERIMENT') {
+          if (state.job.experimentType === 'EXPERIMENT' || state.job.experimentType === 'EVALUATION') {
             if (!repo.researchWorktreePath || !repo.researchBranch) throw new Error('RDD_WORKTREE_NOT_CONFIGURED');
             await assertRepoReady({ ...repo, path: repo.researchWorktreePath }, repo.researchBranch);
           } else {
@@ -167,7 +167,17 @@ export class ResearchWorker {
           onProgress: async (eventType) => { await onProgress({ eventType }); },
         });
       } else if (state.job.experimentType === 'EVALUATION') {
-        result = { status: 'BLOCKED', goalAchieved: false, evidence: [], blockingReason: 'RDD_EVALUATION_EXECUTOR_NOT_IMPLEMENTED', nextAction: 'Run the preregistered independent evaluator through an approved local evaluation executor; training completion is not capability validation' };
+        result = await runRegisteredRddEvaluation({
+          evaluationId: state.job.id,
+          repo,
+          config: {
+            enabled: this.config.rddExecutionEnabled,
+            registryPath: this.config.rddRegistryPath,
+            pythonExecutable: this.config.rddPythonExecutable,
+            timeoutMs: state.job.budget.timeoutMs,
+          },
+          onProgress: async (eventType) => { await onProgress({ eventType }); },
+        });
       } else {
         try {
           const execution = await runResearchCodexJob({

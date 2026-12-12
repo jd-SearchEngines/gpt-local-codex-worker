@@ -43,4 +43,4 @@ Keep RESEARCH_DRY_RUN=true for the first launch. The process is single-instance 
 
 ## Not yet measured
 
-This branch has not run a real GitHub task, real Codex research thread, API/GPU experiment, or issue #21/#22. The RDD dispatcher contract is implemented, but no local registry/worktree has been enabled here and no training process was started. Independent evaluation dispatch is not implemented. The LaunchAgent remains uninstalled and stopped.
+This branch has not run a real GitHub task, real Codex research thread, API/GPU experiment, or issue #21/#22. The RDD dispatcher and paired public-dev evaluation contracts are implemented, but no local registry/worktree has been enabled and no training or evaluation process was started. The LaunchAgent remains uninstalled and stopped.
