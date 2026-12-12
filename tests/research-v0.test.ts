@@ -155,6 +155,10 @@ test('RDD cycle snapshot hashes policy sources, detects changes, and fails hones
   const prompt = buildResearchPrompt(job(), 'google-ads-strategy-agent-v1', promptContext);
   assert.match(prompt, /Research-driven development context/);
   assert.match(prompt, /Use matched evaluation/);
+  const experimentPrompt = buildResearchPrompt(job({ experimentType: 'EXPERIMENT' }), 'google-ads-strategy-agent-v1', promptContext);
+  assert.match(experimentPrompt, /fixed local RDD dispatcher/);
+  assert.match(experimentPrompt, /registered ID/);
+  assert.match(experimentPrompt, /return BLOCKED rather than simulating execution/);
 });
 
 test('RDD cycle reads the complete standing-goal source set from the configured root', async () => {
