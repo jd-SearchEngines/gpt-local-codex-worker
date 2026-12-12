@@ -59,7 +59,7 @@ export class ResearchWorker {
           return true;
         }
         const initial = createResearchState(job);
-        initial.rddCycle = await captureRddCycle(this.config.rddPolicyRoot, undefined, 'START');
+        initial.rddCycle = await captureRddCycle(await this.resolveRddPolicyRoot(job.project), undefined, 'START');
         await this.store.jobRecord(job.id, job);
         await this.store.writeState(initial);
         await this.store.event({ type: 'RDD_CYCLE_CHECKPOINT', jobId: job.id, trigger: 'START', status: initial.rddCycle.status, snapshotId: initial.rddCycle.snapshotId });
@@ -81,7 +81,7 @@ export class ResearchWorker {
     }
     if (state.status === 'NEXT') {
       const next = prepareNext(state);
-      next.rddCycle = await captureRddCycle(this.config.rddPolicyRoot, state.rddCycle, 'NEXT');
+      next.rddCycle = await captureRddCycle(await this.resolveRddPolicyRoot(next.job.project), state.rddCycle, 'NEXT');
       authorizeResearchJob(next.job, { allowedAuthors: this.config.allowedAuthors, project: this.config.researchProject }, next.job.author);
       await this.store.jobRecord(next.job.id, next.job);
       await this.store.writeState(next);
@@ -110,7 +110,7 @@ export class ResearchWorker {
       await this.store.event({ type: 'RECOVERY_PLAN', jobId: state.job.id, dryRun: true });
       return true;
     }
-    state = { ...state, rddCycle: await captureRddCycle(this.config.rddPolicyRoot, state.rddCycle, 'RESUME'), updatedAt: new Date().toISOString() };
+    state = { ...state, rddCycle: await captureRddCycle(await this.resolveRddPolicyRoot(state.job.project), state.rddCycle, 'RESUME'), updatedAt: new Date().toISOString() };
     await this.store.writeState(state);
     await this.store.event({ type: 'RDD_CYCLE_CHECKPOINT', jobId: state.job.id, trigger: 'RESUME', status: state.rddCycle?.status, snapshotId: state.rddCycle?.snapshotId, changedSourceIds: state.rddCycle?.changedSourceIds });
     return this.continueState(bus, state, issue);
@@ -224,6 +224,13 @@ export class ResearchWorker {
       await this.store.writeState(state);
     }
     await this.report(bus, issue.number, state);
+  }
+
+  private async resolveRddPolicyRoot(project: string): Promise<string | undefined> {
+    if (this.config.rddPolicyRoot) return this.config.rddPolicyRoot;
+    const registry = await loadRepoRegistry(this.config.reposFile);
+    const repo = resolveRepo(registry, project);
+    return repo.researchWorktreePath ?? repo.path;
   }
 
   private async report(bus: TaskBusClient, issueNumber: number, state: ResearchState): Promise<void> {

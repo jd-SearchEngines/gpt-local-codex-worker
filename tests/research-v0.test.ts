@@ -156,3 +156,19 @@ test('RDD cycle snapshot hashes policy sources, detects changes, and fails hones
   assert.match(prompt, /Research-driven development context/);
   assert.match(prompt, /Use matched evaluation/);
 });
+
+test('RDD cycle reads the complete standing-goal source set from the configured root', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rdd-full-policy-'));
+  const base = path.join(root, 'research/agentic_rl');
+  const paths = [
+    'RDD_ENFORCEMENT.md', 'FRONTIER_RESEARCH_RADAR.md', 'TECH_ADOPTION.md',
+    'REJECTED_METHODS.md', 'STATUS.md', 'EXPERIMENTS.md',
+  ];
+  await (await import('node:fs/promises')).mkdir(base, { recursive: true });
+  for (const file of paths) await (await import('node:fs/promises')).writeFile(path.join(base, file), `# ${file}\nKeep evidence.`);
+  const snapshot = await captureRddCycle(root, undefined, 'START', '2026-12-12T00:02:00.000Z');
+  assert.equal(snapshot.status, 'READY');
+  assert.equal(snapshot.sources.length, paths.length);
+  assert.equal(snapshot.sources.every((source) => source.status === 'READ' && /^[a-f0-9]{64}$/.test(source.sha256 ?? '')), true);
+  assert.match((await import('../src/rdd-cycle.js')).formatRddCycleContext(snapshot), /Source rejected: READ/);
+});
