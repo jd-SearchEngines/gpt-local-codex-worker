@@ -16,6 +16,9 @@ export type WorkerConfig = {
   researchTimeoutMs: number;
   researchMaxIterations: number;
   researchMaxRetries: number;
+  rddExecutionEnabled: boolean;
+  rddRegistryPath?: string;
+  rddPythonExecutable?: string;
 };
 
 function required(name: string): string {
@@ -51,6 +54,10 @@ export function loadConfig(): WorkerConfig {
     researchTimeoutMs: boundedNumber(process.env.RESEARCH_TIMEOUT_MS, 30 * 60_000),
     researchMaxIterations: boundedNumber(process.env.RESEARCH_MAX_ITERATIONS, 2),
     researchMaxRetries: boundedNumber(process.env.RESEARCH_MAX_RETRIES, 1),
+    // RDD dispatch remains opt-in and requires a local registry + interpreter.
+    rddExecutionEnabled: process.env.RDD_EXECUTION_ENABLED === 'true',
+    rddRegistryPath: process.env.RDD_EXECUTOR_REGISTRY || undefined,
+    rddPythonExecutable: process.env.RDD_PYTHON_EXECUTABLE || undefined,
   };
 }
 

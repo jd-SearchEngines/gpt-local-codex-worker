@@ -4,6 +4,7 @@ import { assertRepoReady } from './git.js';
 import { loadRepoRegistry, resolveRepo } from './repo-registry.js';
 import { applyResearchResult, createResearchState, heartbeat, prepareNext, startResearch } from './research-engine.js';
 import { runResearchCodexJob } from './research-codex-runner.js';
+import { runRegisteredRddExperiment } from './rdd-experiment-executor.js';
 import { parseResearchJobBody } from './research-parser.js';
 import { authorizeResearchJob, validateRecovery } from './research-policy.js';
 import { ResearchStore } from './research-store.js';
@@ -131,7 +132,12 @@ export class ResearchWorker {
     while (true) {
       if (state.status === 'READY') {
         try {
-          await assertRepoReady(repo, 'main');
+          if (state.job.experimentType === 'EXPERIMENT') {
+            if (!repo.researchWorktreePath || !repo.researchBranch) throw new Error('RDD_WORKTREE_NOT_CONFIGURED');
+            await assertRepoReady({ ...repo, path: repo.researchWorktreePath }, repo.researchBranch);
+          } else {
+            await assertRepoReady(repo, 'main');
+          }
         } catch (error) {
           state = { ...state, status: 'BLOCKED', blockingReason: safe(String(error)), nextAction: 'Review the local worktree safety check before retrying', updatedAt: new Date().toISOString() };
           await this.store.writeState(state);
@@ -148,8 +154,20 @@ export class ResearchWorker {
       };
       let result: ResearchResult;
       let threadId = state.threadId;
-      if (state.job.experimentType === 'EXPERIMENT' || state.job.experimentType === 'EVALUATION') {
-        result = { status: 'BLOCKED', goalAchieved: false, evidence: [], blockingReason: 'EXPERIMENT_EXECUTOR_REQUIRED', nextAction: 'Review this request and run it through a separately authorized local experiment executor' };
+      if (state.job.experimentType === 'EXPERIMENT') {
+        result = await runRegisteredRddExperiment({
+          runId: state.job.id,
+          repo,
+          config: {
+            enabled: this.config.rddExecutionEnabled,
+            registryPath: this.config.rddRegistryPath,
+            pythonExecutable: this.config.rddPythonExecutable,
+            timeoutMs: state.job.budget.timeoutMs,
+          },
+          onProgress: async (eventType) => { await onProgress({ eventType }); },
+        });
+      } else if (state.job.experimentType === 'EVALUATION') {
+        result = { status: 'BLOCKED', goalAchieved: false, evidence: [], blockingReason: 'RDD_EVALUATION_EXECUTOR_NOT_IMPLEMENTED', nextAction: 'Run the preregistered independent evaluator through an approved local evaluation executor; training completion is not capability validation' };
       } else {
         try {
           const execution = await runResearchCodexJob({

@@ -14,6 +14,9 @@ export type RepoConfig = {
   path: string;
   remote: string;
   networkAccess?: boolean;
+  /** Dedicated clean checkout for locally registered RDD jobs. */
+  researchWorktreePath?: string;
+  researchBranch?: string;
 };
 
 export type RunState = {

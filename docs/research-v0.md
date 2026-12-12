@@ -8,7 +8,9 @@ This branch adds an isolated controller around the existing GitHub task bus and 
 - research-once lists the shared task bus but accepts only a locally authorized author, a research_job YAML mapping, and the exact local RESEARCH_PROJECT (default google-ads-strategy-agent-v1). It does not call ensureLabels.
 - Dry-run is the default and only plans one eligible task. It does not claim the issue, update labels, comment, run Codex, use API/GPU/paid services, or start a daemon.
 - Issue data is typed data, not a command channel. Shell, executable, permission, credential, token, secret, and API-key fields are rejected. Repo paths come only from the local registry.
-- Codex execution, when explicitly enabled, retains workspace-write, approvalPolicy=never, existing worktree/remote/secret checks, and network disabled. EXPERIMENT/EVALUATION produce a blocked review request for a separate user-controlled executor.
+- Codex execution, when explicitly enabled, retains workspace-write, existing worktree/remote/secret checks, and network disabled.
+- EXPERIMENT dispatch is separately opt-in (`RDD_EXECUTION_ENABLED=true`) and requires locally configured `RDD_EXECUTOR_REGISTRY`, `RDD_PYTHON_EXECUTABLE`, and a dedicated clean worktree/branch pair in the local repo registry. It invokes only `python -m research.agentic_rl.rdd_executor --run-id <typed-id> --registry <local-registry> --execute` with `shell:false`; Issue content cannot select a path, executable, model, manifest, or training argument. Python resolves the run ID against the local manifest allowlist and pinned SHA-256.
+- The child has a bounded timeout, receives a restricted environment, forwards progress heartbeats, and is terminated on timeout. Only a schema-valid, matching run result with COMPLETED state, positive effective updates, and a checkpoint digest is accepted as execution evidence. This does not establish model capability gain. EVALUATION remains fail-closed as `RDD_EVALUATION_EXECUTOR_NOT_IMPLEMENTED`.
 
 ## State and evidence
 
@@ -22,7 +24,7 @@ DONE requires a structured JSON result and at least one non-empty, verified: tru
 pnpm research:simulate
 ~~~
 
-This deterministic test path exercises CODE -> EXPERIMENT -> EVALUATION -> NEXT and goal completion without credentials, network, GPU, or a repository checkout. The automated tests also cover failed rework, repeated failure, timeout, explicit block, budget exhaustion, unknown result, duplicate ids, recovery state, heartbeat, lock, and project filtering.
+This deterministic state-machine simulation exercises CODE -> EXPERIMENT -> EVALUATION -> NEXT without credentials, network, GPU, or a repository checkout. Executor contract tests use a fake child process and do not run training. The automated tests also cover failed rework, repeated failure, timeout, explicit block, budget exhaustion, unknown result, duplicate ids, recovery state, heartbeat, lock, and project filtering.
 
 ## Manual LaunchAgent example
 
@@ -41,4 +43,4 @@ Keep RESEARCH_DRY_RUN=true for the first launch. The process is single-instance 
 
 ## Not yet measured
 
-This V0 branch has not run a real GitHub task, real Codex research thread, API/GPU experiment, or issue #21/#22. It has not installed or started a LaunchAgent. Those require a separate review of the current advertising worktree and experiment interface, with user-controlled authorization and no overwrite of uncommitted work.
+This branch has not run a real GitHub task, real Codex research thread, API/GPU experiment, or issue #21/#22. The RDD dispatcher contract is implemented, but no local registry/worktree has been enabled here and no training process was started. Independent evaluation dispatch is not implemented. The LaunchAgent remains uninstalled and stopped.
