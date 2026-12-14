@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { RddCycleSnapshot, RddCycleSource } from './types.js';
 
 const DOCUMENTS = [
+  ['goal', 'research/agentic_rl/GOAL.md'],
   ['rdd_protocol', 'research/agentic_rl/RESEARCH_DRIVEN_DEVELOPMENT.md'],
   ['policy', 'research/agentic_rl/RDD_ENFORCEMENT.md'],
   ['radar', 'research/agentic_rl/RESEARCH_RADAR.md'],
@@ -45,6 +46,7 @@ export function formatRddCycleContext(snapshot?: RddCycleSnapshot): string {
   const fixedProtocol = [
     'Adaptive RDD protocol (built-in): inspect the latest genuine metrics/traces; select the highest-value next action; make a bounded change; evaluate against a comparable baseline; keep, reject, or revise based on artifacts; continue from the result.',
     'Hard boundaries: no real advertising writes, private/locked Gold leakage, unsafe promotion, or unverified capability claims. Tests and commits prove engineering behavior, not model capability. Reuse existing runner/state and avoid duplicate workers.',
+    'Independent cross-review triggers: before admitting a new task family/Gold, high-impact verifier/reward/RL changes, split/evaluation changes, or candidate promotion, require a sanitized commit-bound challenger review and deterministic counterexample/retest. Prefer verified DSH + DeepSeek Pro for high-risk review; expose no credentials/private Gold. If reviewer safety or availability is unverified, record BLOCKED/NOT_RUN and keep only the affected admission/promotion gated while continuing unrelated safe work.',
     'Search external research only when a material evidence gap or new failure warrants it. No mandatory browsing or fixed phase checklist. Preserve failures and historical reports.',
   ];
   if (!snapshot) return [...fixedProtocol, 'Current RDD source snapshot: NOT_CAPTURED. Do not claim external RDD documents were read.'].join('\n');

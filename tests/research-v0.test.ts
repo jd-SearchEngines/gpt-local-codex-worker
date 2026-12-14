@@ -165,7 +165,7 @@ test('RDD cycle reads the complete standing-goal source set from the configured 
   const root = await mkdtemp(path.join(os.tmpdir(), 'rdd-full-policy-'));
   const base = path.join(root, 'research/agentic_rl');
   const paths = [
-    'RESEARCH_DRIVEN_DEVELOPMENT.md', 'RDD_ENFORCEMENT.md', 'RESEARCH_RADAR.md',
+    'GOAL.md', 'RESEARCH_DRIVEN_DEVELOPMENT.md', 'RDD_ENFORCEMENT.md', 'RESEARCH_RADAR.md',
     'TECH_ADOPTION.md', 'REJECTED_METHODS.md', 'STATUS.md', 'EXPERIMENTS.md',
   ];
   await (await import('node:fs/promises')).mkdir(base, { recursive: true });
@@ -176,6 +176,9 @@ test('RDD cycle reads the complete standing-goal source set from the configured 
   assert.equal(snapshot.sources.every((source) => source.status === 'READ' && /^[a-f0-9]{64}$/.test(source.sha256 ?? '')), true);
   const context = (await import('../src/rdd-cycle.js')).formatRddCycleContext(snapshot);
   assert.match(context, /Source rdd_protocol: READ/);
+  assert.match(context, /Source goal: READ/);
   assert.match(context, /Source radar: READ/);
   assert.match(context, /Source rejected: READ/);
+  assert.match(context, /Independent cross-review triggers/);
+  assert.match(context, /sanitized commit-bound challenger review/);
 });
